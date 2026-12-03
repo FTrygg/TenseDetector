@@ -76,6 +76,7 @@ class TenseDetector:
         self.tense_names: list[str] = []
         self._tenses_grammar = ""
         self._set_tense_grammar()
+        self._parser = nltk.RegexpParser(self._tenses_grammar)
 
     def _load_config(self) -> dict:
         with self._config_path.open("rb") as config_file:
@@ -148,8 +149,7 @@ class TenseDetector:
         if not filtered_tagged_sentence:
             return sentence, []
 
-        parser = nltk.RegexpParser(self._tenses_grammar)
-        result = parser.parse(filtered_tagged_sentence, trace=0)
+        result = self._parser.parse(filtered_tagged_sentence, trace=0)
         tenses = [
             subtree.label()
             for subtree in result.subtrees()
