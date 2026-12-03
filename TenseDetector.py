@@ -1,4 +1,6 @@
 import re
+import tomllib
+from pathlib import Path
 import nltk
 import spacy
 
@@ -46,40 +48,33 @@ class TenseDetector:
             tense_structure_string = tense_structure_string + "+}"
             return tense_structure_string
 
-    def __init__(self):
+    def __init__(self, config_path=None):
         self._nlp = spacy.load("en_core_web_sm")
         self._ruler = self._nlp.get_pipe("attribute_ruler")
-        self._tag_filters = ["VBG","VBN","VB","TO","VBP","VBZ","VBD","NNS"]
+        self._tag_filters = ["VBG", "VBN", "VB", "TO", "VBP", "VBZ", "VBD", "NNS"]
+        self._config_path = Path(config_path) if config_path else Path(__file__).with_name("tense_config.toml")
+
+        TenseDetector.CustomToken.CustomTokens = []
+        self._config = self._load_config()
         self._setcustom_tags()
+
         self._tenses = []
         self.tense_names = []
         self._tenses_grammar = ""
         self._set_tense_grammar()
 
 
+    def _load_config(self) -> dict:
+        with self._config_path.open("rb") as config_file:
+            return tomllib.load(config_file)
+
     def _setcustom_tags(self) -> None:
-        TenseDetector.CustomToken("HAD",       ["had"],            ["VBD"])
-        TenseDetector.CustomToken("BEEN",      ["been"],           ["VBN"])
-        TenseDetector.CustomToken("GOING",     ["going"],          ["VBG"])
-        TenseDetector.CustomToken("BEING",     ["being"],          ["VBG"])
-        TenseDetector.CustomToken("WILL",      ["will","'ll"],     ["MD"])
-        TenseDetector.CustomToken("IS",        ["is","'s"],        ["VBZ"])
-        TenseDetector.CustomToken("ARE",       ["are"],            ["VBP"])
-        TenseDetector.CustomToken("AM",        ["am","'m"],        ["VBP"])
-        TenseDetector.CustomToken("BE",        ["be"],             ["VB"])
-        TenseDetector.CustomToken("HAS",       ["has"],            ["VBZ"])
-        TenseDetector.CustomToken("WAS",       ["was"],            ["VBD"])
-        TenseDetector.CustomToken("WERE",      ["were"],           ["VBD"])
-        TenseDetector.CustomToken("HAVE",      ["have","'ve"],     ["VBP","VB"])
-        TenseDetector.CustomToken("WOULD",     ["would","'d"],     ["MD"])
-        TenseDetector.CustomToken("MAY",       ["may"],            ["MD"])
-        TenseDetector.CustomToken("MIGHT",     ["might"],          ["MD"])
-        TenseDetector.CustomToken("CAN",       ["can"],            ["MD"])
-        TenseDetector.CustomToken("COULD",     ["could"],          ["MD"])
-        TenseDetector.CustomToken("SHALL",     ["shall"],          ["MD"])
-        TenseDetector.CustomToken("SHOULD",    ["should"],         ["MD"])
-        TenseDetector.CustomToken("MUST",      ["must"],           ["MD"])
-        TenseDetector.CustomToken("OUGHT",     ["ought"],          ["MD"])
+        for custom_tag in self._config.get("custom_tags", []):
+            TenseDetector.CustomToken(
+                custom_tag["tag"],
+                custom_tag["patterns"],
+                custom_tag["required_tags"]
+            )
 
         for custom_tag in TenseDetector.CustomToken.CustomTokens:
             pattern = [
@@ -93,41 +88,12 @@ class TenseDetector:
             self._tag_filters.append(custom_tag.token_tag)
 
     def _set_tense_grammar(self) -> None:
-        self._tenses.append(TenseDetector._Tense("conditional_perfect_continuous",          ["WOULD", "HAVE", "BEEN", "VBG"],                   ["I would have been watching the movie."]))
-        self._tenses.append(TenseDetector._Tense("conditional_perfect",                     ["WOULD", "HAVE", "VBN"],                           ["I would have watched the movie."]))
-        self._tenses.append(TenseDetector._Tense("conditional_continuous",                  ["WOULD", "BE", "VBG"],                             ["I would be watching the movie."]))
-        self._tenses.append(TenseDetector._Tense("conditional_simple",                      ["WOULD", "VB"],                                    ["I would watch the movie."]))
-        self._tenses.append(TenseDetector._Tense("future_continuous_passive",               ["WILL", "BE", "BEING", "VBN"],                     ["The movie will be being watched."]))
-        self._tenses.append(TenseDetector._Tense("future_perfect_continuous",               ["WILL", "HAVE", "BEEN", "VBG"],                    ["I will have been watching the movie (all day)."]))
-        self._tenses.append(TenseDetector._Tense("future_perfect_simple",                   ["WILL", "HAVE", "VBN"],                            ["I will have watched the movie (by tonight)."]))#check
-        self._tenses.append(TenseDetector._Tense("future_continuous",                       ["WILL", "BE", "VBG"],                              ["I will be watching the movie."]))
-        self._tenses.append(TenseDetector._Tense("will_future",                             ["WILL", "VB"],                                     ["I will watch the movie."]))
-        self._tenses.append(TenseDetector._Tense("going_to_future",                         [["AM", "IS", "ARE"], "GOING", "TO", "VB"],         ["I am going to watch the movie.", "She is going to watch the movie.", "They are going to watch the movie."]))
-        self._tenses.append(TenseDetector._Tense("present_continuous_passive",              [["AM", "IS", "ARE"], "BEING", "VBN"],              ["The movie is being watched.", "The movies are being watched.", "I am being watched."]))
-        self._tenses.append(TenseDetector._Tense("present_continuous",                      [["AM", "IS", "ARE"], "VBG"],                       ["I am watching the movie.", "She is watching the movie.", "They are watching the movie."]))
-        self._tenses.append(TenseDetector._Tense("can_present_passive",                     ["CAN", "BE", "VBN"],                               ["The movie can be watched."]))
-        self._tenses.append(TenseDetector._Tense("can_present",                             ["CAN", "VB"],                                      ["I can watch the movie."]))
-        self._tenses.append(TenseDetector._Tense("could_past_passive",                      ["COULD", "BE", "VBN"],                             ["The movie could be watched."]))
-        self._tenses.append(TenseDetector._Tense("could_past",                              ["COULD", "VB"],                                    ["I could watch the movie."]))
-        self._tenses.append(TenseDetector._Tense("Might_passive",                           [["MAY", "MIGHT"], "BE", "VBN"],                    ["The movie may be watched.", "The movie might be watched."]))
-        self._tenses.append(TenseDetector._Tense("Might",                                   [["MAY", "MIGHT"],"VB"],                            ["I may watch the movie.", "I might watch the movie."]))
-        self._tenses.append(TenseDetector._Tense("Should_passive",                          [["SHALL", "SHOULD"], "BE", "VBN"],                 ["The movie should be watched."]))
-        self._tenses.append(TenseDetector._Tense("Should",                                  [["SHALL", "SHOULD"],"VB"],                         ["I should watch the movie.", "I shall watch the movie."]))
-        self._tenses.append(TenseDetector._Tense("past_continuous_passive",                 [["WAS", "WERE"], "BEING", "VBN"],                  ["The movie was being watched.", "The movies were being watched"]))
-        self._tenses.append(TenseDetector._Tense("past_continuous",                         [["WAS", "WERE"],"VBG"],                            ["I was watching the movie.", "They were watching the movie."]))
-        self._tenses.append(TenseDetector._Tense("present_perfect_continuous_passive",      [["HAS", "HAVE"], "BEEN", "BEING", "VBN"],          ["The movie has been being watched.", "The movies have been being watched."]))
-        self._tenses.append(TenseDetector._Tense("present_perfect_continuous",              [["HAS", "HAVE"], "BEEN", "VBG"],                   ["I have been watching the movie.", "She has been watching the movie."]))
-        self._tenses.append(TenseDetector._Tense("present_perfect_passive",                 [["HAS", "HAVE"], "BEEN", "VBN"],                   ["The movie has been watched.", "The movies have been watched."]))
-        self._tenses.append(TenseDetector._Tense("present_perfect",                         [["HAS", "HAVE"], "VBN"],                           ["I have watched the movie.", "She has watched the movie."]))
-        self._tenses.append(TenseDetector._Tense("past_perfect_continuous_passive",         ["HAD", "BEEN", "BEING", "VBN"],                    ["The movie had been being watched."]))
-        self._tenses.append(TenseDetector._Tense("past_perfect_continuous",                 ["HAD", "BEEN", "VBG"],                             ["I had been watching the movie (for an hour)."]))
-        self._tenses.append(TenseDetector._Tense("past_perfect_passive",                    ["HAD", "BEEN", "VBN"],                             ["The movie had been watched."]))
-        self._tenses.append(TenseDetector._Tense("past_perfect",                            ["HAD", "VBN"],                                     ["I had watched the movie (before you arrived)."]))
-        self._tenses.append(TenseDetector._Tense("past_simple_passive",                     [["WAS", "WERE"], "VBN"],                           ["The movie was watched.", "The movies were watched."]))
-        self._tenses.append(TenseDetector._Tense("present_simple_passive",                  [["AM", "IS", "ARE"], "VBN"],                       ["The movie is watched.", "The movies are watched.", "I am watched."]))
-        self._tenses.append(TenseDetector._Tense("past_simple",                             ["VBD"],                                            ["I watched the movie."]))
-        self._tenses.append(TenseDetector._Tense("present_simple",                          [["VBP", "VBZ"]],                                   ["I watch the movie."]))
-        self._tenses.append(TenseDetector._Tense("infinitive",                              ["TO", "VB"],                                       ["I (like) to watch the movie"]))
+        for tense_data in self._config.get("tenses", []):
+            self._tenses.append(TenseDetector._Tense(
+                tense_data["name"],
+                tense_data["structure"],
+                tense_data.get("examples", [""])
+            ))
 
         for tense in self._tenses:
             self._tenses_grammar = self._tenses_grammar + f"{tense.tense_name}: {tense.get_tense_structure()}\n"
