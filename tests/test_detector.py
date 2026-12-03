@@ -1,6 +1,21 @@
+import tomllib
+from pathlib import Path
+
 import pytest
 
 from tense_detector import TenseDetector
+
+
+CONFIG_PATH = Path(__file__).parents[1] / "tense_config.toml"
+
+with CONFIG_PATH.open("rb") as config_file:
+    CONFIG = tomllib.load(config_file)
+
+EXAMPLE_CASES = [
+    (tense["name"], example)
+    for tense in CONFIG["tenses"]
+    for example in tense["examples"]
+]
 
 
 @pytest.fixture(scope="module")
@@ -27,3 +42,13 @@ def test_split_sentences(detector):
         "I am watching",
         "It was great!",
     ]
+
+
+@pytest.mark.parametrize(("expected_tense", "example"), EXAMPLE_CASES)
+def test_config_example_sentences(detector, expected_tense, example):
+    _, detected_tenses = detector.list_tenses(example)
+
+    assert expected_tense in detected_tenses, (
+        f"Expected {expected_tense!r} in {detected_tenses!r} "
+        f"for example {example!r}"
+    )
