@@ -1,19 +1,44 @@
 # TenseDetector
-Simple Python Class to determine tenses in english sentences
 
+A Python package for detecting English verb tenses with spaCy and NLTK.
 
-# How to use
-Create an instance of the class and feed it text. The text can either be a block of text (then you should use splitSentences=True), or a list of sentences.
+## Installation
 
-## Code:
+```bash
+python -m pip install -e .
+python -m spacy download en_core_web_sm
 ```
-t = TenseDetector()   
-t.listTenses(["This is a great test.", "I would like to get the tenses back.", "Wouldnt this be great?"], splitSentences=True)
+
+## Usage
+
+```python
+from tense_detector import TenseDetector
+
+detector = TenseDetector()
+
+sentence, tenses = detector.list_tenses("I have watched the movie.")
+print(sentence, tenses)
+
+results = detector.list_tenses([
+    "I am watching the movie.",
+    "She watched the movie.",
+])
+print(results)
+
+sentences = detector.split_sentences("I am watching. She was resting.")
+print(detector.list_tenses(sentences))
 ```
-## Results:
+
+A custom spaCy model or configuration file can be supplied:
+
+```python
+TenseDetector(config_path="path/to/tense_config.toml", spacy_model="en_core_web_sm")
 ```
-[('This is a great test.', ['present_simple']),
- ('I would like to get the tenses back.',
-  ['conditional_simple', 'infinitive']),
- ('Wouldnt this be great?', ['conditional_simple'])]
+
+## Development
+
+```bash
+python -m pip install -e ".[dev]"
+pytest
+python -m build
 ```
