@@ -6,7 +6,13 @@ import pytest
 from tense_detector import TenseDetector
 
 
-CONFIG_PATH = Path(__file__).parents[1] / "tense_config.toml"
+CONFIG_PATH = (
+    Path(__file__).parents[1]
+    / "src"
+    / "tense_detector"
+    / "data"
+    / "tense_config.toml"
+)
 
 with CONFIG_PATH.open("rb") as config_file:
     CONFIG = tomllib.load(config_file)
