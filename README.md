@@ -45,6 +45,9 @@ python -m build
 
 ## Grammar Configuration
 
+> [!WARNING]
+> When modifying the grammar configuration, preserve the order of tense definitions carefully. Tenses are checked in succession, and a broader or earlier match may prevent a later, more specific tense from being detected.
+
 ### Custom Tags
 
 | Tag | Text patterns | Required POS tags |
